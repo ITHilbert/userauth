@@ -309,7 +309,7 @@ Schema::table('users', function (Blueprint $table) {
 ### Verhalten
 
 - **Audit-Log:** Ein fehlgeschlagener Versuch schreibt die eingegebene Kennung (Benutzername oder E-Mail) in die Spalte `email`. Das ist ein Kompromiss: Es gibt keine eigene Audit-Spalte für die Kennung. Erfolgreiche Anmeldungen verweisen auf das Konto.
-- **Drosselung:** je Kennung und IP; die Kennung wird für den Schlüssel kleingeschrieben und bereinigt.
+- **Drosselung:** je Kennung und IP; die Kennung wird für den Schlüssel kleingeschrieben und bereinigt. Passt der Schlüssel nicht in die 255 Zeichen der Cache-Tabelle, steht dort sein SHA-256-Hash.
 - **Zwei-Faktor:** Der Code geht an die E-Mail des Kontos.
 - **Reset-Link:** `password/editwithtoken/{token}/{kennung}`. Das Token gilt je Konto: Der Reset für Konto A ändert Konto B mit derselben E-Mail nicht. Ein Moduswechsel oder eine Änderung des Benutzernamens macht offene Links ungültig. Bei mehrdeutiger E-Mail oder unbekannter Kennung geht keine Mail raus; die Antwort bleibt gleich.
 - **Benutzerverwaltung:** In den Modi `benutzername`/`beides` ist `benutzername` ein Pflichtfeld (eindeutig, auch gegenüber gelöschten Konten; höchstens 255 Zeichen; kein `@`, kein `/`). Die E-Mail muss gültig sein, aber nicht eindeutig. Die Sperre/Auflösung `geloeschte_email` entfällt dort.

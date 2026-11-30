@@ -19,7 +19,7 @@ Die Einstellung `http_only` ist in der `config/session.php` dieses Pakets (oder 
 ## Rate Limiting
 
 Das Paket verwendet Standard-Laravel Rate Limiting für:
-- Login (5 Versuche pro Minute)
+- Login (5 Versuche pro Minute je Kennung und IP). Ein Schlüssel, der mit Präfix und `:timer` nicht in 255 Zeichen passt, wird mit SHA-256 gehasht, damit lange Kennungen auch im Cache-Store `database` zählen (#2609). Kürzere Schlüssel bleiben unverändert: Die Kollation der Datenbank setzt Schreibvarianten gleich, ein Hash würde sie trennen.
 - Registrierung: `POST /register` und `POST /register/bestaetigung` je 5 Anfragen pro Minute und IP. „Link erneut anfordern“ zusätzlich höchstens ein Link je E-Mail-Adresse pro 60 Sekunden (siehe Abschnitt Selbstregistrierung)
 - Passwort Reset Anforderung (5 Versuche pro Minute)
 

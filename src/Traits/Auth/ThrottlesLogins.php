@@ -8,12 +8,16 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 trait ThrottlesLogins
 {
+    /** Länge der Spalte `key` der Cache-Tabelle in Zeichen. */
+    private const int CACHE_SCHLUESSEL_MAX = 255;
+
     /**
      * Determine if the user has too many failed login attempts.
      *
@@ -82,11 +86,30 @@ trait ThrottlesLogins
     /**
      * Drosselschlüssel aus Kennung (kleingeschrieben, um Randleerzeichen bereinigt) und IP.
      *
+     * Passt er mit Präfix und `:timer` nicht in die Cache-Tabelle, steht stattdessen ein Hash darin (#2609).
+     * Nur dann: Die Kollation der Datenbank setzt Schreibvarianten gleich, ein Hash gäbe jeder einen eigenen Zähler.
+     *
      * @return string
      */
     protected function throttleKey(Request $request)
     {
-        return Str::lower(trim((string) $request->input($this->username()))).'|'.$request->ip();
+        $schluessel = Str::lower(trim((string) $request->input($this->username()))).'|'.$request->ip();
+        $bereinigt = $this->limiter()->cleanRateLimiterKey($schluessel);
+
+        // So legt der RateLimiter den längeren seiner beiden Einträge ab.
+        $eintrag = $this->cachePraefixDerDrosselung().$bereinigt.':timer';
+
+        return mb_strlen($eintrag, 'UTF-8') <= self::CACHE_SCHLUESSEL_MAX
+            ? $schluessel
+            : 'userauth-login:'.hash('sha256', $bereinigt);
+    }
+
+    /**
+     * Präfix des Stores, in dem der RateLimiter zählt.
+     */
+    private function cachePraefixDerDrosselung(): string
+    {
+        return (string) Cache::store(config('cache.limiter'))->getStore()->getPrefix();
     }
 
     /**
