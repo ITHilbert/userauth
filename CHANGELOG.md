@@ -3,7 +3,7 @@
 ## 4.7.4 – 2026-11-30
 
 ### Behoben
-- Login-Drosselung zählt auch Kennungen, deren Schlüssel nicht in die Cache-Tabelle passt (Cache-Store `database`, 255 Zeichen): Der Schlüssel wird dann mit SHA-256 gehasht; kürzere Schlüssel bleiben unverändert (#2609).
+- Login-Drosselung zählt auch Kennungen, deren Schlüssel nicht in die Cache-Tabelle passt (Cache-Store `database`, 255 Zeichen): Der Schlüssel wird dann mit SHA-256 gehasht; kürzere Schlüssel bleiben unverändert. Bei `failover` zählt das längste Präfix der Stores (#2609).
 
 ## 4.7.3 – 2026-11-30
 

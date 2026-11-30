@@ -105,11 +105,36 @@ trait ThrottlesLogins
     }
 
     /**
-     * Präfix des Stores, in dem der RateLimiter zählt.
+     * Präfix des Stores, in dem der RateLimiter zählt. Bei `failover` kann jeder der Stores schreiben,
+     * dort zählt das längste Präfix.
      */
     private function cachePraefixDerDrosselung(): string
     {
-        return (string) Cache::store(config('cache.limiter'))->getStore()->getPrefix();
+        $store = (string) (config('cache.limiter') ?? config('cache.default'));
+
+        return config("cache.stores.{$store}.driver") === 'failover'
+            ? $this->laengstesPraefix($store)
+            : (string) Cache::store($store)->getStore()->getPrefix();
+    }
+
+    /**
+     * Aus der Konfiguration statt aus den Stores: Ein ausgefallener Store soll die Anmeldung nicht stören.
+     */
+    private function laengstesPraefix(string $failover): string
+    {
+        $laengstes = '';
+
+        foreach ((array) config("cache.stores.{$failover}.stores", []) as $store) {
+            $praefix = config("cache.stores.{$store}.driver") === 'failover'
+                ? $this->laengstesPraefix((string) $store)
+                : (string) (config("cache.stores.{$store}.prefix") ?? config('cache.prefix'));
+
+            if (mb_strlen($praefix, 'UTF-8') > mb_strlen($laengstes, 'UTF-8')) {
+                $laengstes = $praefix;
+            }
+        }
+
+        return $laengstes;
     }
 
     /**
