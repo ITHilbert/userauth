@@ -29,6 +29,8 @@ Alle Authentifizierungs-Versuche (Login erfolgreich, fehlgeschlagen, Logout) wer
 
 Zusätzlich die Selbstregistrierung: Ereignis `registered` (Konto angelegt) und `email_verified` (E-Mail über den Link bestätigt). Bei doppelter E-Mail gibt es kein `registered`. Nur bei `audit_log_enabled`.
 
+`UserAuthAuditLog` kürzt `user_agent` und `email` beim Setzen auf 255 Zeichen und ersetzt ungültige UTF-8-Bytes, damit vom Client gewählte Werte weder Eintrag noch Anfrage scheitern lassen (#2580).
+
 ## Selbstregistrierung
 
 Gilt, wenn `userauth.registration.enabled` an ist. Ist sie aus, antworten alle Registrierungsrouten mit 404 (siehe `01_Architekturübersicht.md`).

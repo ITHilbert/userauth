@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.7.3 – 2026-11-30
+
+### Behoben
+- Audit-Log: User-Agent und Kennung über 255 Zeichen werden auf 255 Zeichen gekürzt, ungültige UTF-8-Bytes ersetzt; bisher konnten sie den Eintrag und die Anfrage scheitern lassen (#2580).
+
 ## 4.7.2 – 2026-11-30
 
 ### Behoben
