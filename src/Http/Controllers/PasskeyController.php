@@ -14,6 +14,7 @@ use ITHilbert\UserAuth\Application\Passkey\Exceptions\PasskeyAbgelehntException;
 use ITHilbert\UserAuth\Application\Passkey\PasskeyLoeschen;
 use ITHilbert\UserAuth\Application\Passkey\PasskeyRegistrieren;
 use ITHilbert\UserAuth\Application\Passkey\PasskeyRegistrierungVorbereiten;
+use ITHilbert\UserAuth\Http\RoutenId;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 
 /**
@@ -53,9 +54,9 @@ final class PasskeyController extends Controller
         return response()->json(['message' => $meldung, 'redirect' => route('userauth.passkey.index')], 201);
     }
 
-    public function destroy(Request $request, int $id, PasskeyLoeschen $loeschen): RedirectResponse
+    public function destroy(Request $request, string $id, PasskeyLoeschen $loeschen): RedirectResponse
     {
-        abort_unless($loeschen->handle($request->user()->getAuthIdentifier(), $id), 404);
+        abort_unless($loeschen->handle($request->user()->getAuthIdentifier(), RoutenId::alsInt($id)), 404);
 
         return redirect()->route('userauth.passkey.index')->with('status', __('userauth::passkey.status.geloescht'));
     }

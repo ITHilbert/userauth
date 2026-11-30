@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.7.2 – 2026-11-30
+
+### Behoben
+- `POST /users/passkeys/reset/{id}` und `DELETE /passkey/{id}` antworten bei einer ID über `PHP_INT_MAX` mit 404 statt 500, auch in einem Host mit `Route::fallback` (#2534).
+
 ## 4.7.1 – 2026-11-28
 
 ### Geändert
