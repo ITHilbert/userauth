@@ -12,11 +12,16 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use ITHilbert\UserAuth\Application\Auth\AnmeldeEinstellungen;
+use ITHilbert\UserAuth\Application\Auth\Contracts\KontoZurKennung;
 
 trait ThrottlesLogins
 {
     /** Länge der Spalte `key` der Cache-Tabelle in Zeichen. */
     private const int CACHE_SCHLUESSEL_MAX = 255;
+
+    /** Request-Attribut mit dem Konto zur Kennung: Die Suche läuft je Anfrage nur einmal. */
+    private const string KONTO_ATTRIBUT = 'userauth.drossel_konto';
 
     /**
      * Determine if the user has too many failed login attempts.
@@ -84,15 +89,25 @@ trait ThrottlesLogins
     }
 
     /**
-     * Drosselschlüssel aus Kennung (kleingeschrieben, um Randleerzeichen bereinigt) und IP.
+     * Drosselschlüssel aus Konto und IP; ohne eindeutiges Konto aus Kennung (kleingeschrieben, um Randleerzeichen
+     * bereinigt) und IP.
      *
-     * Passt er mit Präfix und `:timer` nicht in die Cache-Tabelle, steht stattdessen ein Hash darin (#2609).
-     * Nur dann: Die Kollation der Datenbank setzt Schreibvarianten gleich, ein Hash gäbe jeder einen eigenen Zähler.
+     * Je Konto, weil die Kollation der Datenbank Schreibvarianten der Kennung (U+200B, Akzente, Vollbreite, ß)
+     * demselben Konto zuordnet, die als Text aber je einen eigenen Zähler hätten (#2608). Der Kontoschlüssel steht
+     * gehasht darin: feste Länge, auch bei langen String-Schlüsseln oder langem Cache-Präfix.
+     * Passt der Schlüssel aus der Kennung mit Präfix und `:timer` nicht in die Cache-Tabelle, steht stattdessen
+     * ein Hash darin (#2609).
      *
      * @return string
      */
     protected function throttleKey(Request $request)
     {
+        $konto = $this->kontoDerDrosselung($request);
+
+        if ($konto !== null) {
+            return 'userauth-login:'.hash('sha256', 'konto:'.$konto.'|'.$request->ip());
+        }
+
         $schluessel = Str::lower(trim((string) $request->input($this->username()))).'|'.$request->ip();
         $bereinigt = $this->limiter()->cleanRateLimiterKey($schluessel);
 
@@ -102,6 +117,35 @@ trait ThrottlesLogins
         return mb_strlen($eintrag, 'UTF-8') <= self::CACHE_SCHLUESSEL_MAX
             ? $schluessel
             : 'userauth-login:'.hash('sha256', $bereinigt);
+    }
+
+    /**
+     * Schlüssel des einzigen Kontos zur Kennung (dieselbe Suche wie die Anmeldung), sonst null; je Anfrage gemerkt.
+     *
+     * Schlägt die Suche fehl (z. B. fehlende Spalte `benutzername`), zählt die Drosselung je Kennung; den Fehler
+     * meldet die Anmeldung selbst wie bisher.
+     */
+    private function kontoDerDrosselung(Request $request): int|string|null
+    {
+        if ($request->attributes->has(self::KONTO_ATTRIBUT)) {
+            $gemerkt = $request->attributes->get(self::KONTO_ATTRIBUT);
+
+            return is_int($gemerkt) || is_string($gemerkt) ? $gemerkt : null;
+        }
+
+        $kennung = $request->input($this->username());
+
+        try {
+            $konto = is_string($kennung)
+                ? app(KontoZurKennung::class)->finden(app(AnmeldeEinstellungen::class)->modus(), $kennung)
+                : null;
+        } catch (\RuntimeException) {
+            $konto = null;
+        }
+
+        $request->attributes->set(self::KONTO_ATTRIBUT, $konto);
+
+        return $konto;
     }
 
     /**

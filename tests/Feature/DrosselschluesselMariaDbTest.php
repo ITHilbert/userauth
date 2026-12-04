@@ -8,7 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use ITHilbert\UserAuth\Tests\Support\DrosselHilfen;
-use ITHilbert\UserAuth\Tests\Support\WegwerfMariaDb;
+use ITHilbert\UserAuth\Tests\Support\MariaDbVerbindung;
 use ITHilbert\UserAuth\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -21,23 +21,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class DrosselschluesselMariaDbTest extends TestCase
 {
     use DrosselHilfen;
+    use MariaDbVerbindung;
     use RefreshDatabase;
 
     private const VERBINDUNG = 'drossel_mariadb';
-
-    private static ?WegwerfMariaDb $server = null;
 
     private bool $tabelleAngelegt = false;
 
     protected function setUp(): void
     {
-        $url = (string) getenv('USERAUTH_TEST_MARIADB_URL');
-        if ($url === '' && ! WegwerfMariaDb::verfuegbar()) {
-            $this->markTestSkipped('Kein mariadbd installiert und USERAUTH_TEST_MARIADB_URL nicht gesetzt: AK2 ist hier nicht nachgewiesen.');
-        }
-        if ($url === '') {
-            $url = (self::$server ??= WegwerfMariaDb::starten())->url;
-        }
+        $url = $this->mariaDbUrl('AK2');
 
         parent::setUp();
 
@@ -45,11 +38,7 @@ final class DrosselschluesselMariaDbTest extends TestCase
         $this->benutzernameSpalteAnlegen();
         $this->travelTo(now()->startOfSecond());
 
-        config()->set('database.connections.'.self::VERBINDUNG, [
-            'driver' => 'mariadb', 'url' => $url, 'prefix' => '', 'strict' => true,
-            'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci',
-        ]);
-        $this->wegwerfDbVerlangen();
+        $this->mariaDbVerbindungAnlegen(self::VERBINDUNG, $url);
         $this->assertFalse(Schema::connection(self::VERBINDUNG)->hasTable('cache'), 'Keine Wegwerf-DB: Tabelle `cache` ist schon da.');
         $this->tabelleAngelegt = true;
         Schema::connection(self::VERBINDUNG)->create('cache', function ($t): void {
@@ -58,24 +47,6 @@ final class DrosselschluesselMariaDbTest extends TestCase
             $t->bigInteger('expiration')->index();
         });
         $this->cacheInDatenbank(self::VERBINDUNG);
-    }
-
-    public static function tearDownAfterClass(): void
-    {
-        self::$server?->stoppen();
-        self::$server = null;
-
-        parent::tearDownAfterClass();
-    }
-
-    /** Geprüft wird der aufgelöste Name: Query-Parameter der URL (`?database=`) überschreiben den Pfad. */
-    private function wegwerfDbVerlangen(): void
-    {
-        $verbindung = DB::connection(self::VERBINDUNG);
-
-        $this->assertStringEndsWith('_test', $verbindung->getDatabaseName(), 'Keine Wegwerf-DB: Der Name muss auf `_test` enden.');
-        $this->assertSame($verbindung->getDatabaseName(), $verbindung->scalar('select database()'), 'Verbunden ist eine andere Datenbank.');
-        $this->assertStringContainsString('MariaDB', (string) $verbindung->scalar('select version()'), 'Der Server ist keine MariaDB.');
     }
 
     protected function tearDown(): void

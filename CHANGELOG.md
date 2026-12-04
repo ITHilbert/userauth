@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.7.5 – 2026-12-04
+
+### Sicherheit
+- Login-Drosselung zählt je Konto und IP, sobald die Kennung genau einem Konto zugeordnet ist (dieselbe Suche wie die Anmeldung, alle Modi). Schreibvarianten, die die Kollation der Datenbank demselben Konto zuordnet (U+200B, Akzente, Vollbreite, ß), teilen sich damit einen Zähler; bisher ließ sich die Sperre mit Varianten umgehen. Unbekannte und mehrdeutige Kennungen zählen wie bisher je Kennung und IP (#2608).
+
 ## 4.7.4 – 2026-11-30
 
 ### Behoben
